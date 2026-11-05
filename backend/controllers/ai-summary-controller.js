@@ -1,6 +1,6 @@
 const ChatModel = require("../models/AI-Chat-model");
 const EmbedModel = require("../models/embed-model");
-const { summarizeConversationWithGroq, generateSummaryEmbeddingWithGroq } = require("../utils/llm-utils");
+const { summarizeConversationWithFallback, generateSummaryEmbeddingWithGroq } = require("../utils/llm-utils");
 
 const summarizeConversation = async (req, res) => {
   try {
@@ -37,7 +37,7 @@ const summarizeConversation = async (req, res) => {
       });
     }
 
-    const summaryText = await summarizeConversationWithGroq(history, previousSummary);
+    const summaryText = await summarizeConversationWithFallback(history, previousSummary);
     const finalSummary = summaryText || previousSummary;
 
     conversation.summary = finalSummary;
@@ -58,8 +58,6 @@ const summarizeConversation = async (req, res) => {
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
-
-    console.log("[AI Coach] Summary response:", finalSummary);
 
     return res.status(200).json({
       message: "Conversation summarized successfully.",

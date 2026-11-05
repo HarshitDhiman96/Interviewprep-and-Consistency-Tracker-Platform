@@ -183,11 +183,7 @@ async function generateSummaryEmbeddingWithGroq(summaryText) {
     return createFallbackEmbedding(text);
 }
 
-async function summarizeConversationWithGroq(history, previousSummary = "") {
-    if (!groq) {
-        throw new Error("GROQ_API_KEY is not configured.");
-    }
-
+async function summarizeConversationWithFallback(history, previousSummary = "") {
     const conversationText = (history || [])
         .map((message) => `${message.role}: ${message.text || ""}`)
         .join("\n");
@@ -198,21 +194,61 @@ async function summarizeConversationWithGroq(history, previousSummary = "") {
         `Conversation:\n${conversationText}`
     ].filter(Boolean).join("\n\n");
 
-    const completion = await groq.chat.completions.create({
-        model: "llama-3.3-70b-versatile",
-        messages: [
-            {
-                role: "system",
-                content: SUMMARY_SYSTEM_INSTRUCTION
-            },
+    try {
+        if (!groq) {
+            throw new Error("GROQ_API_KEY is not configured.");
+        }
+
+        const completion = await groq.chat.completions.create({
+            model: "llama-3.3-70b-versatile",
+            messages: [
+                {
+                    role: "system",
+                    content: SUMMARY_SYSTEM_INSTRUCTION
+                },
+                {
+                    role: "user",
+                    content: prompt
+                }
+            ]
+        });
+
+        const summary = completion.choices[0].message.content?.trim();
+        if (!summary) {
+            throw new Error("Groq returned an empty conversation summary.");
+        }
+
+        return summary;
+    } catch (groqError) {
+        console.warn(
+            "[AI Coach] Groq summary failed; trying Gemini:",
+            groqError.message
+        );
+    }
+
+    if (!gemini) {
+        throw new Error("All LLM providers are currently unavailable.");
+    }
+
+    const response = await gemini.models.generateContent({
+        model: "gemini-2.5-flash",
+        contents: [
             {
                 role: "user",
-                content: prompt
+                parts: [{ text: prompt }]
             }
-        ]
+        ],
+        config: {
+            systemInstruction: SUMMARY_SYSTEM_INSTRUCTION
+        }
     });
 
-    return completion.choices[0].message.content;
+    const summary = response.text?.trim();
+    if (!summary) {
+        throw new Error("Gemini returned an empty conversation summary.");
+    }
+
+    return summary;
 }
 
 
@@ -249,10 +285,7 @@ async function generateWithGroq(history, memoryContext = "") {
     });
 
 
-    console.log(
-        "Sending to Groq:",
-        JSON.stringify(messages, null, 2)
-    );
+    console.log("[AI Coach] Sending request to Groq.");
 
 
     const completion =
@@ -264,7 +297,12 @@ async function generateWithGroq(history, memoryContext = "") {
         });
 
 
-    return completion.choices[0].message.content;
+    const text = completion.choices[0].message.content?.trim();
+    if (!text) {
+        throw new Error("Groq returned an empty chat response.");
+    }
+
+    return text;
 }
 
 
@@ -307,7 +345,12 @@ async function generateWithGemini(history, memoryContext = "") {
         });
 
 
-    return response.text;
+    const text = response.text?.trim();
+    if (!text) {
+        throw new Error("Gemini returned an empty chat response.");
+    }
+
+    return text;
 }
 
 
@@ -343,33 +386,10 @@ async function generateLLMResponse(history, memoryContext = "") {
 
 
     } catch (groqError) {
-
-        const status =
-            groqError.status ||
-            groqError.statusCode;
-
-
-        console.error(
-            `Groq failed with status: ${status}`
-        );
-
-        console.error(
+        console.warn(
+            "[AI Coach] Groq failed; trying Gemini:",
             groqError.message
         );
-
-
-        // Only fallback when provider is
-        // temporarily unavailable / quota exceeded
-
-        if (
-            status !== 429 &&
-            status !== 500 &&
-            status !== 502 &&
-            status !== 503
-        ) {
-
-            throw groqError;
-        }
     }
 
 
@@ -417,7 +437,7 @@ async function generateLLMResponse(history, memoryContext = "") {
 
 module.exports = {
     generateLLMResponse,
-    summarizeConversationWithGroq,
+    summarizeConversationWithFallback,
     generateSummaryEmbeddingWithGroq,
     findRelevantMemories
 };

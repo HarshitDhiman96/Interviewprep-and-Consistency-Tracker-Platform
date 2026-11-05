@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Play, Activity, X, Flame, Target, AlertTriangle, BrainCircuit, CalendarCheck, RotateCcw } from 'lucide-react';
+import { Play, Activity, X, Flame, Target, AlertTriangle, BrainCircuit, CalendarCheck, RotateCcw, Minimize2, Maximize2, Volume1, Volume2 } from 'lucide-react';
 import ParticleField from './ParticleField';
 import { useNavigate } from 'react-router-dom';
+import apexDemoVideo from '../../../apex video.mp4';
 
 const fadeUp = (delay = 0) => ({
   initial: { opacity: 0, y: 30 },
@@ -10,27 +11,51 @@ const fadeUp = (delay = 0) => ({
   transition: { duration: 0.7, ease: 'easeOut', delay },
 });
 
-const demoHighlights = [
-  {
-    icon: Flame,
-    title: 'Daily Session Logging',
-    description: 'Log time spent, topic, difficulty, and outcome so your consistency builds automatically.',
-  },
-  {
-    icon: Target,
-    title: 'Weak Area Detection',
-    description: 'Spot patterns in stuck topics and see where extra revision will move the needle fastest.',
-  },
-  {
-    icon: AlertTriangle,
-    title: 'Progress Analytics',
-    description: 'Track streaks, heatmaps, weekly effort, and revision counts from one focused dashboard.',
-  },
-];
-
 export default function Hero() {
   const navigate = useNavigate();
   const [isDemoOpen, setIsDemoOpen] = useState(false);
+  const [isDemoMinimized, setIsDemoMinimized] = useState(false);
+  const [demoVolume, setDemoVolume] = useState(1);
+  const demoVideoRef = useRef(null);
+
+  useEffect(() => {
+    if (!isDemoOpen) {
+      return undefined;
+    }
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setIsDemoOpen(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isDemoOpen]);
+
+  const adjustDemoVolume = (change) => {
+    const video = demoVideoRef.current;
+
+    if (!video) {
+      return;
+    }
+
+    const nextVolume = Math.min(1, Math.max(0, Number((video.volume + change).toFixed(1))));
+    video.volume = nextVolume;
+
+    if (nextVolume > 0) {
+      video.muted = false;
+    }
+
+    setDemoVolume(nextVolume);
+  };
 
   const handleNavigate = (path) => {
     setTimeout(() => {
@@ -119,7 +144,10 @@ export default function Hero() {
             <motion.button
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.95 }}
-              onClick={() => setIsDemoOpen(true)}
+              onClick={() => {
+                setIsDemoMinimized(false);
+                setIsDemoOpen(true);
+              }}
               className="flex justify-center items-center gap-2 px-8 py-4 text-base w-full sm:w-auto rounded-xl font-bold transition-all duration-300 bg-zinc-100 text-zinc-900 border border-zinc-300 hover:bg-zinc-200 hover:border-zinc-400 dark:bg-white/5 dark:text-white dark:border-white/10 dark:hover:bg-white/12 dark:hover:text-white"
             >
               <Play size={15} />
@@ -205,52 +233,89 @@ export default function Hero() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[80] bg-black/60 backdrop-blur-sm flex items-center justify-center px-6"
-            onClick={() => setIsDemoOpen(false)}
+            className={`fixed inset-0 z-[80] ${isDemoMinimized ? 'pointer-events-none' : 'bg-black/95 backdrop-blur-sm'}`}
           >
             <motion.div
-              initial={{ opacity: 0, y: 24, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 24, scale: 0.96 }}
-              transition={{ duration: 0.25, ease: 'easeOut' }}
-              onClick={(event) => event.stopPropagation()}
-              className="w-full max-w-3xl rounded-[32px] border border-zinc-200 dark:border-white/10 bg-white dark:bg-[#101010] shadow-2xl overflow-hidden"
+              layout
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.96 }}
+              transition={{ duration: 0.35, ease: 'easeOut', layout: { duration: 0.45, ease: 'easeInOut' } }}
+              className={`pointer-events-auto fixed overflow-hidden border border-white/10 bg-black shadow-2xl transition-[border-radius] duration-500 ${
+                isDemoMinimized
+                  ? 'bottom-4 right-4 z-[81] h-[min(70vh,300px)] w-[min(92vw,420px)] rounded-2xl'
+                  : 'inset-0 z-[81] h-[100dvh] w-screen rounded-none'
+              }`}
             >
-              <div className="flex items-center justify-between px-6 py-5 border-b border-zinc-200 dark:border-white/10">
+              <video
+                ref={demoVideoRef}
+                src={apexDemoVideo}
+                autoPlay
+                controls
+                playsInline
+                onVolumeChange={(event) => {
+                  const video = event.currentTarget;
+                  setDemoVolume(video.muted ? 0 : video.volume);
+                }}
+                className="absolute inset-0 h-full w-full object-contain"
+              />
+              <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-4 bg-gradient-to-b from-black/80 to-transparent px-4 py-4 text-white sm:px-7">
                 <div>
-                  <h3 className="text-2xl font-black text-zinc-950 dark:text-white" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                    Product Glimpse
+                  <h3 className="text-lg font-bold sm:text-xl" style={{ fontFamily: 'Manrope, sans-serif' }}>
+                    {isDemoMinimized ? 'APEX Demo' : 'APEX Product Demo'}
                   </h3>
-                  <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                    A quick look at the core features APEX gives you after signup.
-                  </p>
+                  {!isDemoMinimized && (
+                    <p className="text-sm text-white/70">A quick walkthrough of the platform.</p>
+                  )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsDemoOpen(false)}
-                  className="w-10 h-10 rounded-full border border-zinc-200 dark:border-white/10 flex items-center justify-center text-zinc-600 dark:text-zinc-300"
-                >
-                  <X size={18} />
-                </button>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={isDemoMinimized ? 'Expand video' : 'Float video'}
+                    onClick={() => setIsDemoMinimized((minimized) => !minimized)}
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-white/20"
+                  >
+                    {isDemoMinimized ? <Maximize2 size={18} /> : <Minimize2 size={18} />}
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Close demo video"
+                    onClick={() => setIsDemoOpen(false)}
+                    className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors hover:bg-red-500/80"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
               </div>
-
-              <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-                {demoHighlights.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <div key={item.title} className="rounded-3xl p-5 bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10">
-                      <div className="w-12 h-12 rounded-2xl flex items-center justify-center bg-blue-100 dark:bg-blue-500/10 mb-4">
-                        <Icon size={20} color="#2563EB" />
-                      </div>
-                      <h4 className="text-lg font-black text-zinc-950 dark:text-white mb-2" style={{ fontFamily: 'Manrope, sans-serif' }}>
-                        {item.title}
-                      </h4>
-                      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-                        {item.description}
-                      </p>
-                    </div>
-                  );
-                })}
+              <div className="absolute inset-x-0 bottom-8 z-10 flex items-center justify-between bg-gradient-to-t from-black/80 to-transparent px-4 pb-3 pt-8 text-white sm:px-7">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label="Turn volume down"
+                    onClick={() => adjustDemoVolume(-0.1)}
+                    disabled={demoVolume <= 0}
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20 disabled:opacity-40"
+                  >
+                    <Volume1 size={16} />
+                    <span className="sr-only">Volume down</span>
+                  </button>
+                  <span className="min-w-10 text-xs tabular-nums text-white/80">
+                    {Math.round(demoVolume * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Turn volume up"
+                    onClick={() => adjustDemoVolume(0.1)}
+                    disabled={demoVolume >= 1}
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 transition-colors hover:bg-white/20 disabled:opacity-40"
+                  >
+                    <Volume2 size={20} />
+                    <span className="sr-only">Volume up</span>
+                  </button>
+                </div>
+                <span className="text-xs text-white/60">
+                  {isDemoMinimized ? 'Floating video' : 'Press Esc to close'}
+                </span>
               </div>
             </motion.div>
           </motion.div>

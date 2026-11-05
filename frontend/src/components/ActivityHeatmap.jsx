@@ -149,10 +149,10 @@ export default function ActivityHeatmap({ dailyLogs = [] }) {
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.4 }}
-      className="p-6 md:p-8 rounded-[32px] transition-colors duration-300 overflow-hidden"
+      className="mx-auto w-full max-w-6xl p-5 md:p-6 rounded-[32px] transition-colors duration-300 overflow-hidden"
       style={{ background: 'var(--surface-container)' }}
     >
-      <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-6 mb-8">
+      <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4 mb-6">
         <div>
           <h3
             className="text-xl font-black text-zinc-900 dark:text-white"
@@ -165,7 +165,7 @@ export default function ActivityHeatmap({ dailyLogs = [] }) {
           </p>
         </div>
 
-        <div className="xl:w-[360px] min-h-[228px] rounded-3xl p-4 bg-zinc-100/90 dark:bg-white/5 border border-zinc-200 dark:border-white/10">
+        <div className="xl:w-[320px] min-h-[200px] rounded-3xl p-3 bg-zinc-100/90 dark:bg-white/5 border border-zinc-200 dark:border-white/10">
           <div className="flex items-center justify-between gap-3 mb-3">
             <span className="text-xs uppercase tracking-[0.2em] text-zinc-500 dark:text-zinc-400">
               Hover Details
@@ -220,10 +220,10 @@ export default function ActivityHeatmap({ dailyLogs = [] }) {
       </div>
 
       <div className="w-full">
-        <div className="grid grid-cols-[42px_minmax(0,1fr)] gap-3 mb-3">
+        <div className="grid grid-cols-[36px_minmax(0,1fr)] gap-2 mb-3">
           <div />
           <div
-            className="grid gap-2"
+            className="grid gap-1.5"
             style={{ gridTemplateColumns: `repeat(${WEEKS}, minmax(0, 1fr))` }}
           >
             {weeks.map((_, weekIndex) => {
@@ -242,8 +242,8 @@ export default function ActivityHeatmap({ dailyLogs = [] }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-[42px_minmax(0,1fr)] gap-3 items-stretch">
-          <div className="grid grid-rows-7 gap-2">
+        <div className="grid grid-cols-[36px_minmax(0,1fr)] gap-2 items-stretch">
+          <div className="grid grid-rows-7 gap-1.5">
             {DAY_LABELS.map((day, index) => (
               <div key={day} className="flex items-center h-full">
                 {index % 2 === 1 ? (
@@ -256,18 +256,18 @@ export default function ActivityHeatmap({ dailyLogs = [] }) {
           </div>
 
           <div
-            className="grid gap-2"
+            className="grid gap-1.5"
             style={{ gridTemplateColumns: `repeat(${WEEKS}, minmax(0, 1fr))` }}
           >
             {weeks.map((week, weekIndex) => (
-              <div key={`week-${weekIndex}`} className="grid grid-rows-7 gap-2">
+              <div key={`week-${weekIndex}`} className="grid grid-rows-7 gap-1.5">
                 {week.map(({ key, activity, isFuture }) => (
                   <button
                     key={key}
                     type="button"
                     onMouseEnter={() => handleHover(key, isFuture)}
                     onFocus={() => handleHover(key, isFuture)}
-                    className={`w-full aspect-square rounded-[0.7rem] transition-colors duration-150 border ${
+                    className={`w-full aspect-square rounded-lg transition-colors duration-150 border ${
                       isFuture
                         ? 'bg-transparent border-transparent cursor-default'
                         : `${getColor(activity.count, isFuture)} border-white/40 dark:border-white/5 hover:ring-2 hover:ring-blue-300 dark:hover:ring-blue-400`
