@@ -13,6 +13,7 @@ import {
   LogOut,
   MessageSquare,
   Plus,
+  RotateCcw,
   Sparkles,
   Target,
   Trash2,
@@ -26,16 +27,10 @@ import { useSkillContext } from '../context/SkillContext';
 import { useAuth } from '../context/AuthContext';
 import GoalOnboardingModal from '../components/GoalOnboardingModal';
 import { sendCoachMessage, summarizeCoachConversation } from '../services/aiChatService';
-
-const STATUS_OPTIONS = ['Solved', 'Stuck', 'Revised'];
-const MOOD_OPTIONS = [
-  { emoji: '😊', label: 'Great' },
-  { emoji: '🙂', label: 'Good' },
-  { emoji: '😐', label: 'Average' },
-  { emoji: '😞', label: 'Bad' },
-  { emoji: '😫', label: 'Burned Out' },
-];
-const DIFFICULTY_OPTIONS = ['Easy', 'Medium', 'Hard'];
+import LogSessionCard from '../components/LogSessionCard';
+import RevisionSidePanel from '../components/RevisionSidePanel';
+import DashboardSidebar from '../components/DashboardSidebar';
+import DashboardPlannerSection from '../components/planner/DashboardPlannerSection';
 
 const statCards = [
   {
@@ -74,6 +69,14 @@ const formatDate = (value) => {
   return date.toLocaleDateString();
 };
 
+const getLogTitle = (log) =>
+  log.problemName || log.topic || log.projectName || log.otherTitle || log.skill || 'Study session';
+
+const formatLogTime = (value) => {
+  const hours = Number(value) || 0;
+  return hours < 1 ? `${Math.round(hours * 60)}m` : `${Number(hours.toFixed(2))}h`;
+};
+
 export default function Dashboard() {
   const navigate = useNavigate();
   const { user, isAuthenticated, authLoading, logout, refreshAuth, updateGoal } = useAuth();
@@ -107,16 +110,21 @@ export default function Dashboard() {
     removeSkill,
   } = useSkillContext();
 
-  const [logTopic, setLogTopic] = useState('');
-  const [logTime, setLogTime] = useState('');
-  const [logSkill, setLogSkill] = useState('');
-  const [logStatus, setLogStatus] = useState('Solved');
-  const [logDifficulty, setLogDifficulty] = useState('Medium');
-  const [logReflection, setLogReflection] = useState('');
-  const [logMood, setLogMood] = useState('');
   const [newSkillName, setNewSkillName] = useState('');
   const [formMessage, setFormMessage] = useState('');
   const [goalModalDismissed, setGoalModalDismissed] = useState(false);
+  const [revisionPanelOpen, setRevisionPanelOpen] = useState(false);
+  const dueRevisionCounts = useMemo(() => {
+    let overdue = 0;
+    let dueSoon = 0;
+    revisions.forEach((revision) => {
+      if (!revision.nextReviewAt) return;
+      const days = Math.ceil((new Date(revision.nextReviewAt) - new Date()) / (1000 * 60 * 60 * 24));
+      if (days < 0) overdue += 1;
+      else if (days <= 2) dueSoon += 1;
+    });
+    return { overdue, dueSoon };
+  }, [revisions]);
 
   // --- Task 1: Weekly Velocity Month-wise state & aggregation ---
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
@@ -342,41 +350,8 @@ export default function Dashboard() {
     return () => window.clearTimeout(timeoutId);
   }, [pageToast, setPageToast]);
 
-  const skillOptions = useMemo(() => selectedSkills, [selectedSkills]);
-
   const handleLogout = () => {
     logout().finally(() => navigate('/'));
-  };
-
-  const handleAddLog = async (event) => {
-    event.preventDefault();
-    setFormMessage('');
-
-    if (!logTopic || !logTime || !logSkill) {
-      setFormMessage('Pick a skill and complete the log fields first.');
-      return;
-    }
-
-    try {
-      await addDailyLog({
-        topic: logTopic,
-        timeSpent: logTime,
-        skill: logSkill,
-        status: logStatus,
-        difficulty: logDifficulty,
-        reflection: logReflection,
-        mood: logMood,
-      });
-      setLogTopic('');
-      setLogTime('');
-      setLogDifficulty('Medium');
-      setLogStatus('Solved');
-      setLogReflection('');
-      setLogMood('');
-      setFormMessage('Log saved to the database.');
-    } catch (serviceError) {
-      setFormMessage(serviceError.message);
-    }
   };
 
   const handleCreateSkill = async (event) => {
@@ -391,16 +366,6 @@ export default function Dashboard() {
       await createSkill(newSkillName);
       setNewSkillName('');
       setFormMessage('Skill added successfully.');
-    } catch (serviceError) {
-      setFormMessage(serviceError.message);
-    }
-  };
-
-  const handleMarkRevised = async (skill, topic) => {
-    setFormMessage('');
-
-    try {
-      await markRevised(skill, topic);
     } catch (serviceError) {
       setFormMessage(serviceError.message);
     }
@@ -441,6 +406,20 @@ export default function Dashboard() {
           <div className="w-44">
             <ThemeToggle />
           </div>
+          {/* Revision Panel Button */}
+          <button
+            type="button"
+            onClick={() => setRevisionPanelOpen(true)}
+            className="relative flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 hover:text-zinc-950 border border-zinc-200 hover:border-zinc-300 dark:bg-white/5 dark:hover:bg-white/10 dark:text-white/70 dark:hover:text-white dark:border-white/10"
+          >
+            <RotateCcw size={15} />
+            <span>Revisions</span>
+            {revisions.length > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-blue-500 text-white text-[10px] font-black flex items-center justify-center">
+                {revisions.length > 9 ? '9+' : revisions.length}
+              </span>
+            )}
+          </button>
           <button
             onClick={() => navigate('/profile')}
             className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all duration-200 bg-zinc-100 hover:bg-zinc-200 text-zinc-700 hover:text-zinc-950 border border-zinc-200 hover:border-zinc-300 dark:bg-white/5 dark:hover:bg-white/10 dark:text-white/70 dark:hover:text-white dark:border-white/10"
@@ -458,7 +437,9 @@ export default function Dashboard() {
         </div>
       </header>
 
-      <main className="flex-1 pt-24 px-4 md:px-8 pb-12">
+      <div className="flex flex-1 pt-16">
+        <DashboardSidebar hasTopHeader />
+        <main className="flex-1 min-w-0 pt-8 px-4 md:px-8 pb-12">
         <div className="max-w-7xl mx-auto space-y-8">
           <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="text-center">
             <h1 className="text-3xl md:text-5xl font-black mb-2 text-zinc-950 dark:text-white" style={{ fontFamily: 'Manrope, sans-serif' }}>
@@ -468,6 +449,34 @@ export default function Dashboard() {
               Live data from your Express API and database.
             </p>
           </motion.div>
+
+          {(dueRevisionCounts.overdue > 0 || dueRevisionCounts.dueSoon > 0) && (
+            <div
+              role="status"
+              aria-live="polite"
+              className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${
+                dueRevisionCounts.overdue > 0
+                  ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-300'
+                  : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-300'
+              }`}
+            >
+              <p className="text-sm font-semibold">
+                {dueRevisionCounts.overdue > 0
+                  ? `${dueRevisionCounts.overdue} revision${dueRevisionCounts.overdue === 1 ? '' : 's'} overdue`
+                  : `${dueRevisionCounts.dueSoon} revision${dueRevisionCounts.dueSoon === 1 ? '' : 's'} due within 2 days`}
+                {dueRevisionCounts.overdue > 0 && dueRevisionCounts.dueSoon > 0
+                  ? ` · ${dueRevisionCounts.dueSoon} more due soon`
+                  : ''}
+              </p>
+              <button
+                type="button"
+                onClick={() => setRevisionPanelOpen(true)}
+                className="shrink-0 rounded-xl bg-white/80 px-4 py-2 text-xs font-bold shadow-sm dark:bg-white/10"
+              >
+                Review now
+              </button>
+            </div>
+          )}
 
           <AnimatePresence>
             {celebration && (
@@ -522,135 +531,15 @@ export default function Dashboard() {
             })}
           </div>
 
+          <DashboardPlannerSection onToast={setPageToast} />
+
           <ActivityHeatmap dailyLogs={dailyLogs} />
 
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="xl:col-span-2 p-6 md:p-8 rounded-[32px]" style={{ background: 'var(--surface-container)' }}>
-              <h3 className="text-xl font-black mb-6" style={{ fontFamily: 'Manrope, sans-serif' }}>Log Session</h3>
-              <form onSubmit={handleAddLog} className="space-y-6">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="flex flex-col gap-2">
-                    <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-white/40">Topic / Problem</label>
-                    <input
-                      type="text"
-                      required
-                      value={logTopic}
-                      onChange={(event) => setLogTopic(event.target.value)}
-                      placeholder="e.g. Binary Search on Answers"
-                      className="bg-transparent border-b border-zinc-300 dark:border-white/10 py-2 text-zinc-900 dark:text-white outline-none focus:border-blue-400 transition-colors placeholder:text-zinc-400 dark:placeholder:text-white/20"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-white/40">Time Spent (hrs)</label>
-                    <input
-                      type="number"
-                      min="0.5"
-                      step="0.5"
-                      required
-                      value={logTime}
-                      onChange={(event) => setLogTime(event.target.value)}
-                      placeholder="1.5"
-                      className="bg-transparent border-b border-zinc-300 dark:border-white/10 py-2 text-zinc-900 dark:text-white outline-none focus:border-blue-400 transition-colors placeholder:text-zinc-400 dark:placeholder:text-white/20"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="flex flex-col gap-2">
-                    <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-white/40">Skill Category</label>
-                    <select
-                      value={logSkill}
-                      onChange={(event) => setLogSkill(event.target.value)}
-                      className="bg-transparent border-b border-zinc-300 dark:border-white/10 py-2 text-zinc-800 dark:text-white/80 outline-none focus:border-blue-400 appearance-none"
-                    >
-                      <option value="">Select a skill</option>
-                      {skillOptions.map((skillName) => (
-                        <option key={skillName} value={skillName} className="bg-zinc-100 dark:bg-neutral-900">
-                          {skillName}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="flex flex-col gap-2">
-                    <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-white/40">Difficulty</label>
-                    <div className="grid grid-cols-3 gap-2">
-                      {DIFFICULTY_OPTIONS.map((difficulty) => (
-                        <button
-                          key={difficulty}
-                          type="button"
-                          onClick={() => setLogDifficulty(difficulty)}
-                          className={`py-2 text-sm font-bold rounded-lg transition-all border ${
-                            logDifficulty === difficulty
-                              ? 'bg-blue-100 text-blue-700 border-blue-200 dark:bg-blue-500/20 dark:text-blue-300 dark:border-blue-500/30'
-                              : 'text-zinc-500 border-zinc-300 hover:text-zinc-900 dark:text-white/50 dark:border-white/10 dark:hover:text-white'
-                          }`}
-                        >
-                          {difficulty}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-white/40">Status</label>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-                    {STATUS_OPTIONS.map((status) => (
-                      <button
-                        key={status}
-                        type="button"
-                        onClick={() => setLogStatus(status)}
-                        className={`py-2 text-sm font-bold rounded-lg transition-all border ${
-                          logStatus === status
-                            ? status === 'Stuck'
-                              ? 'bg-orange-400 text-white border-orange-300'
-                              : status === 'Revised'
-                                ? 'bg-emerald-400 text-emerald-950 border-emerald-300'
-                                : 'bg-[#84adff] text-[#002d64] border-blue-200'
-                            : 'text-zinc-500 border-zinc-300 hover:text-zinc-900 dark:text-white/50 dark:border-white/10 dark:hover:text-white'
-                        }`}
-                      >
-                        {status}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-white/40">Mood (Optional)</label>
-                  <div className="flex gap-2">
-                    {MOOD_OPTIONS.map((mood) => (
-                      <button
-                        key={mood.label}
-                        type="button"
-                        onClick={() => setLogMood(logMood === mood.label ? '' : mood.label)}
-                        className={`w-12 h-12 rounded-xl text-xl flex items-center justify-center transition-all border ${
-                          logMood === mood.label
-                            ? 'bg-blue-100 border-blue-200 dark:bg-blue-500/20 dark:border-blue-500/30 ring-2 ring-blue-500/20'
-                            : 'bg-zinc-50 border-zinc-200 hover:border-zinc-300 dark:bg-white/5 dark:border-white/10 dark:hover:border-white/20'
-                        }`}
-                        title={mood.label}
-                      >
-                        {mood.emoji}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-2">
-                  <label className="text-xs font-bold uppercase tracking-widest text-zinc-500 dark:text-white/40">Reflection (Optional)</label>
-                  <textarea
-                    value={logReflection}
-                    onChange={(e) => setLogReflection(e.target.value)}
-                    placeholder="What went well today? What challenges did you face? What slowed you down?"
-                    className="w-full bg-zinc-50 dark:bg-white/5 border border-zinc-200 dark:border-white/10 rounded-2xl p-4 text-sm text-zinc-900 dark:text-white outline-none focus:border-blue-400 transition-colors placeholder:text-zinc-400 dark:placeholder:text-white/20 min-h-[100px] resize-none"
-                  />
-                </div>
-
-                <button type="submit" className="w-full py-4 rounded-xl font-bold text-lg transition-transform hover:scale-[1.02] active:scale-[0.98]" style={{ background: 'linear-gradient(135deg, #84adff 0%, #6c9fff 100%)', color: '#002d64', fontFamily: 'Manrope, sans-serif' }}>
-                  Commit Log
-                </button>
-              </form>
+            <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="xl:col-span-2">
+              <LogSessionCard
+                onSubmit={addDailyLog}
+              />
             </motion.div>
 
             <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="p-6 md:p-8 rounded-[32px] flex flex-col gap-6" style={{ background: 'var(--surface-container)' }}>
@@ -692,7 +581,6 @@ export default function Dashboard() {
               </div>
             </motion.div>
           </div>
-
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
             <motion.div initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} className="p-6 md:p-8 rounded-[32px]" style={{ background: 'var(--surface-container)' }}>
               <div className="flex items-center gap-2 mb-4">
@@ -706,8 +594,13 @@ export default function Dashboard() {
                 ) : (
                   todayLogs.map((log) => (
                     <div key={log._id} className="rounded-2xl p-4 bg-zinc-100 dark:bg-white/5">
-                      <p className="font-semibold text-zinc-900 dark:text-white">{log.topic}</p>
-                      <p className="text-xs mt-1 text-zinc-500 dark:text-zinc-400">{log.skill} • {log.status} • {log.difficulty} • {log.timespent}h</p>
+                      <p className="font-semibold text-zinc-900 dark:text-white">{getLogTitle(log)}</p>
+                      <p className="text-xs mt-1 text-zinc-500 dark:text-zinc-400">{(log.category || 'dsa').toUpperCase()} • {log.skill} • {log.status || 'logged'} • {formatLogTime(log.timespent)}</p>
+                      {log.category === 'dev' && log.gitRepoLink && (
+                        <a href={log.gitRepoLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs font-bold text-blue-600 hover:underline dark:text-blue-300">
+                          Open repository
+                        </a>
+                      )}
                     </div>
                   ))
                 )}
@@ -726,8 +619,8 @@ export default function Dashboard() {
                 ) : (
                   weeklyLogs.slice(0, 6).map((log) => (
                     <div key={log._id} className="rounded-2xl p-4 bg-zinc-100 dark:bg-white/5">
-                      <p className="font-semibold text-zinc-900 dark:text-white">{log.topic}</p>
-                      <p className="text-xs mt-1 text-zinc-500 dark:text-zinc-400">{formatDate(log.createdAt)} • {log.skill} • {log.difficulty} • {log.timespent}h</p>
+                      <p className="font-semibold text-zinc-900 dark:text-white">{getLogTitle(log)}</p>
+                      <p className="text-xs mt-1 text-zinc-500 dark:text-zinc-400">{formatDate(log.createdAt)} • {(log.category || 'dsa').toUpperCase()} • {log.skill} • {formatLogTime(log.timespent)}</p>
                     </div>
                   ))
                 )}
@@ -758,8 +651,8 @@ export default function Dashboard() {
                 ) : (
                   filteredLogs.slice(0, 6).map((log) => (
                     <div key={log._id} className="rounded-2xl p-4 bg-zinc-100 dark:bg-white/5">
-                      <p className="font-semibold text-zinc-900 dark:text-white">{log.topic}</p>
-                      <p className="text-xs mt-1 text-zinc-500 dark:text-zinc-400">{log.status} • {log.difficulty} • {log.timespent}h • {formatDate(log.createdAt)}</p>
+                      <p className="font-semibold text-zinc-900 dark:text-white">{getLogTitle(log)}</p>
+                      <p className="text-xs mt-1 text-zinc-500 dark:text-zinc-400">{(log.category || 'dsa').toUpperCase()} • {log.status || 'logged'} • {formatLogTime(log.timespent)} • {formatDate(log.createdAt)}</p>
                     </div>
                   ))
                 )}
@@ -956,10 +849,10 @@ export default function Dashboard() {
                 ) : (
                   revisions.slice(0, 6).map((revision) => (
                     <div key={revision._id} className="rounded-2xl p-4 bg-zinc-100 dark:bg-white/5">
-                      <p className="font-semibold text-zinc-900 dark:text-white">{revision.topic}</p>
-                      <p className="text-xs mt-1 text-zinc-500 dark:text-zinc-400">{revision.skill} • revised {revision.revisionCount} times</p>
-                      <button type="button" onClick={() => handleMarkRevised(revision._id, revision.topic)} className="mt-3 w-full py-2 rounded-lg text-xs font-bold bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
-                        Mark Revised
+                      <p className="font-semibold text-zinc-900 dark:text-white">{revision.problemName || revision.topic}</p>
+                      <p className="text-xs mt-1 text-zinc-500 dark:text-zinc-400">{revision.skill} • {revision.reviewCount || 0} reviews • {revision.missedCount || 0} missed</p>
+                      <button type="button" onClick={() => setRevisionPanelOpen(true)} className="mt-3 w-full py-2 rounded-lg text-xs font-bold bg-blue-100 text-blue-700 dark:bg-blue-500/10 dark:text-blue-300">
+                        Open revision queue
                       </button>
                     </div>
                   ))
@@ -978,8 +871,13 @@ export default function Dashboard() {
                 ) : (
                   dailyLogs.slice(0, 8).map((log) => (
                     <div key={log._id} className="rounded-2xl p-4 bg-zinc-100 dark:bg-white/5">
-                      <p className="font-semibold text-zinc-900 dark:text-white">{log.topic}</p>
-                      <p className="text-xs mt-1 text-zinc-500 dark:text-zinc-400">{formatDate(log.createdAt)} • {log.skill} • {log.status} • {log.difficulty} • {log.timespent}h</p>
+                      <p className="font-semibold text-zinc-900 dark:text-white">{getLogTitle(log)}</p>
+                      <p className="text-xs mt-1 text-zinc-500 dark:text-zinc-400">{formatDate(log.createdAt)} • {(log.category || 'dsa').toUpperCase()} • {log.skill} • {log.status || 'logged'} • {formatLogTime(log.timespent)}</p>
+                      {log.category === 'dev' && log.gitRepoLink && (
+                        <a href={log.gitRepoLink} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs font-bold text-blue-600 hover:underline dark:text-blue-300">
+                          Open repository
+                        </a>
+                      )}
                     </div>
                   ))
                 )}
@@ -988,6 +886,14 @@ export default function Dashboard() {
           </div>
         </div>
       </main>
+      </div>
+
+      <RevisionSidePanel
+        revisions={revisions}
+        isOpen={revisionPanelOpen}
+        onClose={() => setRevisionPanelOpen(false)}
+        onMark={markRevised}
+      />
 
       <AnimatePresence>
         {pageToast && (

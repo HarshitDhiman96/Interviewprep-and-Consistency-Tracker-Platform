@@ -19,6 +19,18 @@ export const fetchRevisions = async () => {
   }
 };
 
+export const recordRevisionReview = async ({ revisionId, rating, timeSpentMinutes }) => {
+  try {
+    const { data } = await apiClient.patch(`/api/revision/${revisionId}/review`, {
+      rating,
+      timeSpentMinutes,
+    });
+    return data;
+  } catch (error) {
+    throw createServiceError(error, 'Unable to save your revision review.');
+  }
+};
+
 export const deleteRevision = async (revisionId) => {
   try {
     const { data } = await apiClient.delete(`/api/revision/${revisionId}`);

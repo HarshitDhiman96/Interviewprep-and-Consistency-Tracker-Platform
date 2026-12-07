@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BarChart3, LayoutDashboard, Menu, NotebookPen, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
+import { BarChart3, GraduationCap, LayoutDashboard, NotebookPen, PanelLeftClose, PanelLeftOpen, Sparkles } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 const NAV_ITEMS = [
@@ -12,13 +12,19 @@ const NAV_ITEMS = [
   },
   {
     id: 'revision',
-    label: 'Revise Concepts',
+    label: 'Revision',
     icon: NotebookPen,
     path: '/revision',
   },
+  {
+    id: 'gate',
+    label: 'GATE Prep',
+    icon: GraduationCap,
+    path: '/gate',
+  },
 ];
 
-export default function DashboardSidebar() {
+export default function DashboardSidebar({ hasTopHeader = false }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(true);
@@ -31,6 +37,8 @@ export default function DashboardSidebar() {
 
   const currentPage = location.pathname.startsWith('/revision') || location.pathname.startsWith('/dashboard/revision')
     ? 'revision'
+    : location.pathname.startsWith('/gate')
+    ? 'gate'
     : 'dashboard';
 
   const handleNavigate = (path) => {
@@ -41,8 +49,9 @@ export default function DashboardSidebar() {
     <motion.aside
       animate={{ width: isOpen ? 248 : 80 }}
       transition={{ type: 'spring', stiffness: 260, damping: 24 }}
-      className="relative shrink-0 border-r border-[var(--border)] bg-[var(--surface-low)]"
-      style={{ minHeight: 'calc(100vh - 4rem)' }}
+      className={`sticky shrink-0 border-r border-[var(--border)] bg-[var(--surface-low)] ${
+        hasTopHeader ? 'top-16 h-[calc(100vh-4rem)]' : 'top-0 h-screen'
+      }`}
     >
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between px-3 py-4 border-b border-zinc-200/80 dark:border-white/10">

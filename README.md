@@ -75,9 +75,12 @@ Fields:
 
 Fields:
 - `user` reference
-- `skill`, `topic`, `status` (`solved`, `stuck`, `revised`)
+- `category` (`dsa`, `dev`, `other`), `skill`, `topic`, `status` (`solved`, `stuck`, `revised`)
 - `difficulty` (`easy`, `medium`, `hard`)
 - `timespent`, `reflection`, `mood`
+- DSA question/result and revision scheduling details
+- Development project, notes, and optional repository URL
+- Other activity title and notes
 
 ### Chat (`backend/models/AI-Chat-model.js`)
 
@@ -101,9 +104,14 @@ Fields:
 ### Revision (`backend/models/revision-model.js`)
 
 Fields:
-- `user`, `skill`, `topic`
-- `revisionCount`, `lastRevisedAt`
+- `user`, `skill`, `topic`, problem metadata
+- `nextReviewAt`, interval, attempts, and missed-review count
+- `reviewHistory` with recall rating, review duration, and scheduled date
 
+### GATE preparation
+
+- `GateProfile` stores the exam year/date and application status/deadline.
+- `GateSubject` stores subject syllabus topics, coverage dates, practice totals, and recent practice sessions.
 ### Streak (`backend/models/streak_model.js`)
 
 Fields:
@@ -128,7 +136,10 @@ Fields:
 
 ### Study logging and progress tracking
 
-- Create logs with skill, topic, difficulty, status, time spent.
+- Choose DSA, development, or other activity to reveal the relevant logging fields.
+- Log LeetCode/name, difficulty, solve result, time, and an optional revision interval for DSA.
+- Log project work and an optional repository link for development.
+- Log a short description, notes, and time for other activities.
 - Reflect on sessions with mood and reflection notes.
 - Track daily logs, weekly logs, and all activity.
 - Filter logs by skill.
@@ -148,9 +159,17 @@ Fields:
 
 ### Revision planning
 
-- Add revision items for specific skills/topics.
-- Increment revision counts on repeat work.
-- Fetch revision queue and remove completed items.
+- Schedule DSA questions automatically from solve results or select a custom interval.
+- Review due items from the dashboard side panel or the full revision page.
+- Record recall rating and review time, then schedule the next review using the selected rating.
+- Track overdue/missed reviews, review history, recall percentage, and average review time.
+
+### GATE preparation
+
+- Track application status, application deadline, exam year, and exam date.
+- Add subjects and syllabus topics, then mark coverage topic by topic.
+- Log subject practice time, attempted/solved questions, and notes.
+- Review subject-level coverage, practice totals, and recent sessions.
 
 ### Goal and habit management
 
@@ -214,7 +233,18 @@ This project has 30+ backend endpoints. The main frontend routes include:
 
 - `POST /api/revision/add`
 - `GET /api/revision/fetch`
+- `PATCH /api/revision/:revisionId/review`
 - `DELETE /api/revision/:revisionId`
+
+### GATE preparation
+
+- `GET /api/gate/profile`
+- `PUT /api/gate/profile`
+- `GET /api/gate/subjects`
+- `POST /api/gate/subjects`
+- `PATCH /api/gate/subjects/toggle-topic`
+- `POST /api/gate/subjects/practice`
+- `DELETE /api/gate/subjects/:subjectId`
 
 ### Streaks
 
@@ -264,7 +294,9 @@ npm run dev
 
 - Visit the landing page and sign up.
 - Create or select skills to track.
-- Add daily activity logs with status, difficulty, mood, and reflection.
+- Log DSA, development, and other daily sessions from the dashboard.
+- Use the revision queue to rate recall and record how long each review took.
+- Open GATE Prep to track application dates, syllabus coverage, and subject practice.
 - Use the dashboard to monitor streaks, consistency, weak areas, and revision needs.
 - Open the AI coach drawer and ask questions to get personalized study guidance.
 - Submit inconsistency reasons if the app detects a gap in your practice.

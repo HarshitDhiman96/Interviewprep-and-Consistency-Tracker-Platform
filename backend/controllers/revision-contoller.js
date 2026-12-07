@@ -102,4 +102,63 @@ const deleteRevision = async (req, res) => {
   }
 };
 
-module.exports={addRevision,getRevisions,deleteRevision};
+const recordRevisionReview = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { revisionId } = req.params;
+    const { rating, timeSpentMinutes } = req.body;
+    const allowedRatings = ['again', 'hard', 'good', 'easy'];
+    const minutes = Number(timeSpentMinutes);
+
+    if (!allowedRatings.includes(rating) || !Number.isInteger(minutes) || minutes < 1 || minutes > 1440) {
+      return res.status(400).json({
+        success: false,
+        message: 'Choose a recall rating and enter review time between 1 and 1440 minutes.',
+      });
+    }
+    if (!mongoose.Types.ObjectId.isValid(revisionId)) {
+      return res.status(400).json({ success: false, message: 'Revision topic ID is invalid.' });
+    }
+
+    const revision = await Revision.findOne({ _id: revisionId, user: userId });
+    if (!revision) {
+      return res.status(404).json({ success: false, message: 'Revision topic not found.' });
+    }
+
+    const now = new Date();
+    const interval = Math.max(1, Number(revision.currentInterval) || 1);
+    const intervalByRating = {
+      again: 1,
+      hard: Math.max(2, Math.ceil(interval * 1.5)),
+      good: Math.max(3, Math.ceil(interval * 2)),
+      easy: Math.max(7, Math.ceil(interval * 2.5)),
+    };
+    const nextInterval = Math.min(90, intervalByRating[rating]);
+    const scheduledFor = revision.nextReviewAt;
+
+    if (scheduledFor && scheduledFor < now) {
+      revision.missedCount += 1;
+    }
+
+    revision.reviewHistory.push({
+      reviewedAt: now,
+      scheduledFor,
+      rating,
+      timeSpentMinutes: minutes,
+    });
+    revision.reviewCount += 1;
+    revision.revisionCount += 1;
+    revision.lastRevisedAt = now;
+    revision.currentInterval = nextInterval;
+    revision.nextReviewAt = new Date(now.getTime() + nextInterval * 24 * 60 * 60 * 1000);
+    revision.status = rating === 'again' ? 'needs_revision' : 'active';
+    await revision.save();
+
+    return res.status(200).json({ success: true, data: revision });
+  } catch (error) {
+    console.error('Error recording revision review:', error);
+    return res.status(500).json({ success: false, message: 'Failed to save revision review.' });
+  }
+};
+
+module.exports = { addRevision, getRevisions, deleteRevision, recordRevisionReview };

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fetchConsistency, fetchSkillProgress, fetchWeakAreas, fetchWeeklyProgress } from '../services/analyticsService';
 import { addLog, fetchAllLogs, fetchDailyLog, fetchWeekLog, filterLogsBySkill } from '../services/logService';
-import { deleteRevision, fetchRevisions } from '../services/revisionService';
+import { fetchRevisions, recordRevisionReview } from '../services/revisionService';
 import { addSkill, deleteSkill, fetchSkills } from '../services/skillsService';
 import { fetchStreak } from '../services/streakService';
 import { subscribeToSessionChanges } from '../services/sessionService';
@@ -297,11 +297,12 @@ export function SkillProvider({ children }) {
       setActionError('');
 
       const payload = {
-        skill: log.skill,
-        status: log.status?.toLowerCase(),
-        topic: log.topic,
-        difficulty: log.difficulty?.toLowerCase() || 'medium',
-        timespent: Number(log.timeSpent),
+        ...log,
+        category: log.category || 'dsa',
+        skill: log.skill || log.category?.toUpperCase() || 'DSA',
+        status: log.status?.toLowerCase() || '',
+        difficulty: log.difficulty?.toLowerCase() || '',
+        timespent: Number(log.timespent),
         reflection: log.reflection || '',
         mood: log.mood || '',
       };
@@ -318,6 +319,12 @@ export function SkillProvider({ children }) {
           activeSkillFilter && activeSkillFilter === newLog.skill ? [newLog, ...prev] : prev,
         );
 
+        if (data.revision) {
+          setRevisions((prev) => [
+            data.revision,
+            ...prev.filter((revision) => revision._id !== data.revision._id),
+          ]);
+        }
         refreshDashboard();
       }
 
@@ -329,20 +336,20 @@ export function SkillProvider({ children }) {
     }
   };
 
-  const markRevised = async (revisionId, topic) => {
+  const markRevised = async (revisionId, topic, rating = 'good', timeSpentMinutes = 5) => {
     try {
       setActionError('');
-      const data = await deleteRevision(revisionId);
+      const data = await recordRevisionReview({ revisionId, rating, timeSpentMinutes });
 
-      if (data.success) {
-        setRevisions((prev) => prev.filter((item) => item._id !== revisionId));
+      if (data.success && data.data) {
+        setRevisions((prev) => prev.map((item) => item._id === revisionId ? data.data : item));
         setCelebration({
-          title: 'Yahhh, one more topic unlocked',
-          message: `${topic} moved out of your revision queue.`,
+          title: 'Revision logged',
+          message: `${topic} is scheduled again based on your recall.`,
         });
         setPageToast({
           type: 'success',
-          message: `${topic} marked as revised.`,
+          message: `${topic} review saved.`,
         });
       }
 

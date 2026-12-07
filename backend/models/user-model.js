@@ -61,6 +61,10 @@ const userschema = new mongoose.Schema({
     goalCreatedAt: {
         type: Date
     },
+    revisionLibrarySeeded: {
+        type: Boolean,
+        default: false
+    },
     skills: [{
         name: {
             type: String,

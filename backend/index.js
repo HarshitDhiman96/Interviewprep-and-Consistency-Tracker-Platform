@@ -12,6 +12,9 @@ const AIchatbot = require('./routes/ai-route');
 const authMiddleware = require('./middleware/auth-middleware');
 const analytics=require("./routes/analytics");
 const revision=require("./routes/revision-route");
+const gateRoutes=require('./routes/gate-routes');
+const learningRoutes=require('./routes/learning-routes');
+const plannerRoutes=require('./routes/planner-routes');
 const { isOriginAllowed } = require('./utils/cors-utils');
 
 const app=express();
@@ -59,6 +62,9 @@ app.use("/api/streak",streakroutes)
 app.use("/api/analytics",analytics);
 app.use('/api/revision',revision);
 app.use('/api/AI',AIchatbot);
+app.use('/api/gate', gateRoutes);
+app.use('/api/learning', learningRoutes);
+app.use('/api/planner', plannerRoutes);
 
 const PORT = process.env.PORT || 4000;
 

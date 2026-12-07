@@ -10,6 +10,7 @@ import Signup from './pages/Signup';
 import Onboarding from './pages/Onboarding';
 import Dashboard from './pages/Dashboard';
 import Profile from './pages/Profile';
+import GatePrepPage from './pages/GatePrepPage';
 import { SkillProvider, useSkillContext } from './context/SkillContext';
 import { AuthProvider } from './context/AuthContext';
 import BackToTop from './components/BackToTop';
@@ -17,6 +18,7 @@ import HeatmapTracker from './components/HeatmapTracker';
 import HeatmapCanvas from './components/HeatmapCanvas';
 import InconsistencyReasonPopup from './components/InconsistencyReasonPopup';
 import GridBackground from './components/GridBackground';
+import RevisionPage from './pages/RevisionPage';
 
 // ── Scroll to top on every route change ───────────────────────────
 function ScrollToTop() {
@@ -38,7 +40,7 @@ const HeatmapWrapper = () => {
 };
 
 // Routes that should NOT show the landing Navbar/Footer
-const DASHBOARD_ROUTES = ['/dashboard', '/profile', '/onboarding'];
+const DASHBOARD_ROUTES = ['/dashboard', '/profile', '/onboarding', '/revision', '/gate'];
 
 function AppLayout() {
   const location = useLocation();
@@ -58,6 +60,8 @@ function AppLayout() {
         <Route path="/onboarding" element={<Onboarding />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/profile" element={<Profile />} />
+        <Route path="/revision" element={<RevisionPage />} />
+        <Route path="/gate" element={<GatePrepPage />} />
       </Routes>
       {/* Toast and Global Overlays */}
       <InconsistencyReasonPopup />
